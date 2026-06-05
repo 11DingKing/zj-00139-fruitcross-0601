@@ -1,0 +1,134 @@
+import sqlite3 from 'sqlite3';
+import bcrypt from 'bcryptjs';
+import { fileURLToPath } from 'url';
+import { dirname, join } from 'path';
+import fs from 'fs';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+const dataDir = join(__dirname, '../data');
+if (!fs.existsSync(dataDir)) {
+  fs.mkdirSync(dataDir, { recursive: true });
+}
+
+const dbPath = join(dataDir, 'fruitcross.db');
+
+const db = new sqlite3.Database(dbPath);
+
+const initDb = () => {
+  db.serialize(() => {
+    db.run(`CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      username TEXT UNIQUE NOT NULL,
+      password TEXT NOT NULL,
+      role TEXT NOT NULL CHECK(role IN ('importer', 'stall')),
+      name TEXT NOT NULL,
+      contact TEXT,
+      credit_rating INTEGER DEFAULT 100,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`);
+
+    db.run(`CREATE TABLE IF NOT EXISTS batches (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      importer_id INTEGER NOT NULL,
+      category TEXT NOT NULL,
+      origin TEXT NOT NULL,
+      arrival_date DATE NOT NULL,
+      total_quantity INTEGER NOT NULL,
+      remaining_quantity INTEGER NOT NULL,
+      shelf_life_days INTEGER NOT NULL,
+      remaining_shelf_life INTEGER NOT NULL,
+      cost_price REAL NOT NULL,
+      current_price REAL NOT NULL,
+      status TEXT DEFAULT 'selling' CHECK(status IN ('selling', 'clearance', 'expired', 'sold_out', 'archived')),
+      is_on_sale INTEGER DEFAULT 1,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (importer_id) REFERENCES users (id)
+    )`);
+
+    db.run(`CREATE TABLE IF NOT EXISTS orders (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      batch_id INTEGER NOT NULL,
+      stall_id INTEGER NOT NULL,
+      quantity INTEGER NOT NULL,
+      bid_price REAL NOT NULL,
+      status TEXT DEFAULT 'pending' CHECK(status IN ('pending', 'confirmed', 'rejected', 'delivered')),
+      confirmed_at DATETIME,
+      rejection_reason TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (batch_id) REFERENCES batches (id),
+      FOREIGN KEY (stall_id) REFERENCES users (id)
+    )`);
+
+    db.run(`CREATE TABLE IF NOT EXISTS transactions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      batch_id INTEGER NOT NULL,
+      order_id INTEGER NOT NULL,
+      cost_price REAL NOT NULL,
+      sell_price REAL NOT NULL,
+      quantity INTEGER NOT NULL,
+      profit REAL NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (batch_id) REFERENCES batches (id),
+      FOREIGN KEY (order_id) REFERENCES orders (id)
+    )`);
+
+    db.run(`CREATE TABLE IF NOT EXISTS losses (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      batch_id INTEGER NOT NULL,
+      quantity INTEGER NOT NULL,
+      reason TEXT NOT NULL,
+      loss_amount REAL NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (batch_id) REFERENCES batches (id)
+    )`);
+
+    db.run(`CREATE INDEX IF NOT EXISTS idx_batches_importer ON batches(importer_id)`);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_batches_status ON batches(status)`);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_orders_batch ON orders(batch_id)`);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_orders_stall ON orders(stall_id)`);
+    db.run(`CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status)`);
+
+    const salt = bcrypt.genSaltSync(10);
+    
+    const importerPassword = bcrypt.hashSync('importer123', salt);
+    db.run(`INSERT OR IGNORE INTO users (username, password, role, name, contact, credit_rating) 
+            VALUES (?, ?, 'importer', ?, ?, ?)`,
+      ['importer001', importerPassword, '云南鑫达进出口贸易有限公司', '13800138001', 100]);
+
+    const stallPassword1 = bcrypt.hashSync('stall123', salt);
+    db.run(`INSERT OR IGNORE INTO users (username, password, role, name, contact, credit_rating) 
+            VALUES (?, ?, 'stall', ?, ?, ?)`,
+      ['stall001', stallPassword1, '昆明金马市场A档-王氏果业', '13900139001', 95]);
+
+    db.run(`INSERT OR IGNORE INTO users (username, password, role, name, contact, credit_rating) 
+            VALUES (?, ?, 'stall', ?, ?, ?)`,
+      ['stall002', stallPassword1, '昆明金马市场B档-李氏鲜果', '13900139002', 88]);
+
+    const today = new Date();
+    const formatDate = (d) => d.toISOString().split('T')[0];
+    const addDays = (d, n) => { const nd = new Date(d); nd.setDate(nd.getDate() + n); return formatDate(nd); };
+
+    db.run(`INSERT OR IGNORE INTO batches (importer_id, category, origin, arrival_date, total_quantity, remaining_quantity, shelf_life_days, remaining_shelf_life, cost_price, current_price, status, is_on_sale)
+            VALUES (1, '榴莲', '泰国', ?, 500, 500, 15, 12, 280, 350, 'selling', 1)`,
+      [addDays(today, -3)]);
+
+    db.run(`INSERT OR IGNORE INTO batches (importer_id, category, origin, arrival_date, total_quantity, remaining_quantity, shelf_life_days, remaining_shelf_life, cost_price, current_price, status, is_on_sale)
+            VALUES (1, '山竹', '泰国', ?, 800, 800, 20, 18, 120, 160, 'selling', 1)`,
+      [addDays(today, -2)]);
+
+    db.run(`INSERT OR IGNORE INTO batches (importer_id, category, origin, arrival_date, total_quantity, remaining_quantity, shelf_life_days, remaining_shelf_life, cost_price, current_price, status, is_on_sale)
+            VALUES (1, '榴莲', '马来西亚', ?, 300, 300, 10, 3, 320, 380, 'clearance', 1)`,
+      [addDays(today, -7)]);
+
+    console.log('数据库初始化完成！');
+    console.log('测试账号:');
+    console.log('  进口商: importer001 / importer123');
+    console.log('  档口1: stall001 / stall123');
+    console.log('  档口2: stall002 / stall123');
+  });
+};
+
+initDb();
+db.close();
