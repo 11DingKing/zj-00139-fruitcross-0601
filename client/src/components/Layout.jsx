@@ -1,40 +1,43 @@
-import { NavLink, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { NavLink, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
 const Layout = ({ role, children }) => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
   const importerNav = [
-    { to: '/importer', label: '首页', icon: '📊' },
-    { to: '/importer/batches', label: '批次管理', icon: '📦' },
-    { to: '/importer/orders', label: '订单管理', icon: '📋' },
-    { to: '/importer/stats', label: '数据统计', icon: '📈' },
+    { to: "/importer", label: "首页", icon: "📊" },
+    { to: "/importer/batches", label: "批次管理", icon: "📦" },
+    { to: "/importer/auction", label: "抢货配货", icon: "🔥" },
+    { to: "/importer/orders", label: "订单管理", icon: "📋" },
+    { to: "/importer/stats", label: "数据统计", icon: "📈" },
   ];
 
   const stallNav = [
-    { to: '/stall', label: '首页', icon: '📊' },
-    { to: '/stall/market', label: '水果市场', icon: '🏪' },
-    { to: '/stall/orders', label: '我的订单', icon: '📋' },
+    { to: "/stall", label: "首页", icon: "📊" },
+    { to: "/stall/market", label: "水果市场", icon: "🏪" },
+    { to: "/stall/auction", label: "限时抢货", icon: "🔥" },
+    { to: "/stall/orders", label: "我的订单", icon: "📋" },
+    { to: "/stall/credit", label: "信用分", icon: "⭐" },
   ];
 
-  const nav = role === 'importer' ? importerNav : stallNav;
+  const nav = role === "importer" ? importerNav : stallNav;
 
   const handleLogout = () => {
     logout();
-    navigate('/login', { replace: true });
+    navigate("/login", { replace: true });
   };
 
   const statusLabels = {
-    selling: '在售',
-    clearance: '促销',
-    expired: '已过期',
-    sold_out: '已售罄',
-    archived: '已归档',
-    pending: '待确认',
-    confirmed: '已确认',
-    rejected: '已拒绝',
-    delivered: '已发货'
+    selling: "在售",
+    clearance: "促销",
+    expired: "已过期",
+    sold_out: "已售罄",
+    archived: "已归档",
+    pending: "待确认",
+    confirmed: "已确认",
+    rejected: "已拒绝",
+    delivered: "已发货",
   };
 
   return (
@@ -43,13 +46,16 @@ const Layout = ({ role, children }) => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center gap-8">
-              <NavLink to={role === 'importer' ? '/importer' : '/stall'} className="flex items-center gap-2">
+              <NavLink
+                to={role === "importer" ? "/importer" : "/stall"}
+                className="flex items-center gap-2"
+              >
                 <div className="w-10 h-10 bg-primary-600 rounded-xl flex items-center justify-center">
                   <span className="text-xl">🍈</span>
                 </div>
                 <span className="text-lg font-bold text-gray-900">果通</span>
               </NavLink>
-              
+
               <nav className="hidden md:flex gap-1">
                 {nav.map((item) => (
                   <NavLink
@@ -59,8 +65,8 @@ const Layout = ({ role, children }) => {
                     className={({ isActive }) =>
                       `px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
                         isActive
-                          ? 'bg-primary-50 text-primary-700'
-                          : 'text-gray-600 hover:bg-gray-100'
+                          ? "bg-primary-50 text-primary-700"
+                          : "text-gray-600 hover:bg-gray-100"
                       }`
                     }
                   >
@@ -73,10 +79,13 @@ const Layout = ({ role, children }) => {
 
             <div className="flex items-center gap-4">
               <div className="text-right hidden sm:block">
-                <p className="text-sm font-medium text-gray-900">{user?.name}</p>
+                <p className="text-sm font-medium text-gray-900">
+                  {user?.name}
+                </p>
                 <p className="text-xs text-gray-500">
-                  {user?.role === 'importer' ? '进口商' : '市场档口'}
-                  {user?.credit_rating !== undefined && ` · 信用 ${user.credit_rating}`}
+                  {user?.role === "importer" ? "进口商" : "市场档口"}
+                  {user?.credit_rating !== undefined &&
+                    ` · 信用 ${user.credit_rating}`}
                 </p>
               </div>
               <button
@@ -100,8 +109,8 @@ const Layout = ({ role, children }) => {
               className={({ isActive }) =>
                 `px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
                   isActive
-                    ? 'bg-primary-50 text-primary-700'
-                    : 'text-gray-600 bg-gray-50'
+                    ? "bg-primary-50 text-primary-700"
+                    : "text-gray-600 bg-gray-50"
                 }`
               }
             >
@@ -121,15 +130,18 @@ const Layout = ({ role, children }) => {
 
 export const StatusBadge = ({ status }) => {
   const labels = {
-    selling: '在售',
-    clearance: '临期促销',
-    expired: '已过期',
-    sold_out: '已售罄',
-    archived: '已归档',
-    pending: '待确认',
-    confirmed: '已确认',
-    rejected: '已拒绝',
-    delivered: '已发货'
+    selling: "在售",
+    clearance: "临期促销",
+    expired: "已过期",
+    sold_out: "已售罄",
+    archived: "已归档",
+    pending: "待确认",
+    confirmed: "已确认",
+    rejected: "已拒绝",
+    delivered: "已发货",
+    bidding: "竞价中",
+    won: "已得标",
+    lost: "未得标",
   };
 
   return (
