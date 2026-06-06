@@ -353,4 +353,32 @@ router.put(
   },
 );
 
+router.get(
+  "/importer/stalls",
+  authMiddleware,
+  requireRole("importer"),
+  async (req, res) => {
+    try {
+      const stalls = await all(
+        `
+      SELECT DISTINCT u.*,
+             COUNT(o.id) as total_orders,
+             COALESCE(SUM(CASE WHEN o.status = 'pickup_completed' AND o.settlement_id IS NULL THEN COALESCE(o.actual_quantity, o.quantity) * o.bid_price ELSE 0 END), 0) as unsettled_amount
+      FROM users u
+      LEFT JOIN orders o ON o.stall_id = u.id
+      LEFT JOIN batches b ON o.batch_id = b.id
+      WHERE u.role = 'stall' AND b.importer_id = ?
+      GROUP BY u.id, u.name, u.contact, u.credit_rating
+      ORDER BY unsettled_amount DESC
+    `,
+        [req.user.id],
+      );
+      res.json(stalls);
+    } catch (err) {
+      console.error("获取档口列表失败:", err);
+      res.status(500).json({ error: "服务器内部错误" });
+    }
+  },
+);
+
 export default router;

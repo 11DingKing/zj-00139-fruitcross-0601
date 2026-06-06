@@ -10,6 +10,8 @@ const Layout = ({ role, children }) => {
     { to: "/importer/batches", label: "批次管理", icon: "📦" },
     { to: "/importer/auction", label: "抢货配货", icon: "🔥" },
     { to: "/importer/orders", label: "订单管理", icon: "📋" },
+    { to: "/importer/pickup", label: "提货管理", icon: "🚚" },
+    { to: "/importer/settlements", label: "对账结算", icon: "💰" },
     { to: "/importer/stats", label: "数据统计", icon: "📈" },
   ];
 
@@ -18,6 +20,8 @@ const Layout = ({ role, children }) => {
     { to: "/stall/market", label: "水果市场", icon: "🏪" },
     { to: "/stall/auction", label: "限时抢货", icon: "🔥" },
     { to: "/stall/orders", label: "我的订单", icon: "📋" },
+    { to: "/stall/pickup", label: "提货预约", icon: "🚚" },
+    { to: "/stall/settlements", label: "对账中心", icon: "💰" },
     { to: "/stall/credit", label: "信用分", icon: "⭐" },
   ];
 
@@ -142,6 +146,18 @@ export const StatusBadge = ({ status }) => {
     bidding: "竞价中",
     won: "已得标",
     lost: "未得标",
+    pickup_scheduled: "待提货",
+    pickup_completed: "提货完成",
+    settled: "已结算",
+    scheduled: "待确认",
+    completed: "已完成",
+    cancelled: "已取消",
+    stall_confirmed: "档口已确认",
+    importer_confirmed: "进口商已确认",
+    finalized: "已结清",
+    disputed: "有异议",
+    active: "进行中",
+    closed: "已结束",
   };
 
   return (

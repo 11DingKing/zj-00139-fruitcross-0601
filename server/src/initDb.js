@@ -112,6 +112,90 @@ const initDb = () => {
       FOREIGN KEY (batch_id) REFERENCES batches (id)
     )`);
 
+    db.run(`CREATE TABLE IF NOT EXISTS pickup_orders (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      stall_id INTEGER NOT NULL,
+      importer_id INTEGER NOT NULL,
+      pickup_code TEXT UNIQUE NOT NULL,
+      scheduled_time DATETIME NOT NULL,
+      actual_time DATETIME,
+      status TEXT DEFAULT 'pending' CHECK(status IN ('pending', 'scheduled', 'confirmed', 'completed', 'cancelled')),
+      total_quantity INTEGER DEFAULT 0,
+      total_amount REAL DEFAULT 0,
+      actual_amount REAL,
+      notes TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (stall_id) REFERENCES users (id),
+      FOREIGN KEY (importer_id) REFERENCES users (id)
+    )`);
+
+    db.run(`CREATE TABLE IF NOT EXISTS pickup_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      pickup_order_id INTEGER NOT NULL,
+      order_id INTEGER NOT NULL,
+      batch_id INTEGER NOT NULL,
+      category TEXT NOT NULL,
+      origin TEXT NOT NULL,
+      ordered_quantity INTEGER NOT NULL,
+      actual_quantity INTEGER,
+      unit_price REAL NOT NULL,
+      subtotal REAL NOT NULL,
+      actual_subtotal REAL,
+      FOREIGN KEY (pickup_order_id) REFERENCES pickup_orders (id),
+      FOREIGN KEY (order_id) REFERENCES orders (id),
+      FOREIGN KEY (batch_id) REFERENCES batches (id)
+    )`);
+
+    db.run(`CREATE TABLE IF NOT EXISTS settlement_periods (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      period_name TEXT NOT NULL,
+      start_date DATE NOT NULL,
+      end_date DATE NOT NULL,
+      status TEXT DEFAULT 'active' CHECK(status IN ('active', 'closed', 'finalized')),
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`);
+
+    db.run(`CREATE TABLE IF NOT EXISTS settlements (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      period_id INTEGER NOT NULL,
+      stall_id INTEGER NOT NULL,
+      importer_id INTEGER NOT NULL,
+      settlement_code TEXT UNIQUE NOT NULL,
+      total_orders INTEGER DEFAULT 0,
+      total_quantity INTEGER DEFAULT 0,
+      total_sales_amount REAL DEFAULT 0,
+      total_cost_amount REAL DEFAULT 0,
+      total_profit REAL DEFAULT 0,
+      status TEXT DEFAULT 'pending' CHECK(status IN ('pending', 'stall_confirmed', 'importer_confirmed', 'finalized', 'disputed')),
+      stall_confirmed_at DATETIME,
+      importer_confirmed_at DATETIME,
+      finalized_at DATETIME,
+      notes TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (period_id) REFERENCES settlement_periods (id),
+      FOREIGN KEY (stall_id) REFERENCES users (id),
+      FOREIGN KEY (importer_id) REFERENCES users (id)
+    )`);
+
+    db.run(`CREATE TABLE IF NOT EXISTS settlement_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      settlement_id INTEGER NOT NULL,
+      order_id INTEGER NOT NULL,
+      batch_id INTEGER NOT NULL,
+      category TEXT NOT NULL,
+      origin TEXT NOT NULL,
+      pickup_date DATE,
+      quantity INTEGER NOT NULL,
+      cost_price REAL NOT NULL,
+      sell_price REAL NOT NULL,
+      subtotal_cost REAL NOT NULL,
+      subtotal_sales REAL NOT NULL,
+      profit REAL NOT NULL,
+      FOREIGN KEY (settlement_id) REFERENCES settlements (id),
+      FOREIGN KEY (order_id) REFERENCES orders (id),
+      FOREIGN KEY (batch_id) REFERENCES batches (id)
+    )`);
+
     db.run(`CREATE TABLE IF NOT EXISTS credit_records (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL,
@@ -136,6 +220,33 @@ const initDb = () => {
     db.run(`CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status)`);
     db.run(
       `CREATE INDEX IF NOT EXISTS idx_credit_records_user ON credit_records(user_id)`,
+    );
+    db.run(
+      `CREATE INDEX IF NOT EXISTS idx_pickup_orders_stall ON pickup_orders(stall_id)`,
+    );
+    db.run(
+      `CREATE INDEX IF NOT EXISTS idx_pickup_orders_importer ON pickup_orders(importer_id)`,
+    );
+    db.run(
+      `CREATE INDEX IF NOT EXISTS idx_pickup_orders_status ON pickup_orders(status)`,
+    );
+    db.run(
+      `CREATE INDEX IF NOT EXISTS idx_pickup_items_pickup ON pickup_items(pickup_order_id)`,
+    );
+    db.run(
+      `CREATE INDEX IF NOT EXISTS idx_settlements_stall ON settlements(stall_id)`,
+    );
+    db.run(
+      `CREATE INDEX IF NOT EXISTS idx_settlements_importer ON settlements(importer_id)`,
+    );
+    db.run(
+      `CREATE INDEX IF NOT EXISTS idx_settlements_period ON settlements(period_id)`,
+    );
+    db.run(
+      `CREATE INDEX IF NOT EXISTS idx_settlements_status ON settlements(status)`,
+    );
+    db.run(
+      `CREATE INDEX IF NOT EXISTS idx_settlement_items_settlement ON settlement_items(settlement_id)`,
     );
 
     const salt = bcrypt.genSaltSync(10);
@@ -217,6 +328,48 @@ const initDb = () => {
         auctionStart.toISOString(),
         auctionEnd.toISOString(),
       ],
+    );
+
+    const thisMonth = new Date();
+    const monthStart = new Date(
+      thisMonth.getFullYear(),
+      thisMonth.getMonth(),
+      1,
+    );
+    const monthEnd = new Date(
+      thisMonth.getFullYear(),
+      thisMonth.getMonth() + 1,
+      0,
+    );
+    const monthName = `${thisMonth.getFullYear()}年${thisMonth.getMonth() + 1}月结算周期`;
+
+    db.run(
+      `INSERT OR IGNORE INTO settlement_periods (period_name, start_date, end_date, status)
+            VALUES (?, ?, ?, 'active')`,
+      [monthName, formatDate(monthStart), formatDate(monthEnd)],
+    );
+
+    const lastMonth = new Date(
+      thisMonth.getFullYear(),
+      thisMonth.getMonth() - 1,
+      1,
+    );
+    const lastMonthStart = new Date(
+      lastMonth.getFullYear(),
+      lastMonth.getMonth(),
+      1,
+    );
+    const lastMonthEnd = new Date(
+      lastMonth.getFullYear(),
+      lastMonth.getMonth() + 1,
+      0,
+    );
+    const lastMonthName = `${lastMonth.getFullYear()}年${lastMonth.getMonth() + 1}月结算周期`;
+
+    db.run(
+      `INSERT OR IGNORE INTO settlement_periods (period_name, start_date, end_date, status)
+            VALUES (?, ?, ?, 'closed')`,
+      [lastMonthName, formatDate(lastMonthStart), formatDate(lastMonthEnd)],
     );
 
     console.log("数据库初始化完成！");

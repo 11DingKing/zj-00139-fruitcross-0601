@@ -55,18 +55,6 @@ export const orderAPI = {
   deliverOrder: (id) => api.put(`/orders/${id}/deliver`),
 };
 
-export const statsAPI = {
-  getOverview: () => api.get("/stats/overview"),
-  getCategories: () => api.get("/stats/categories"),
-  getProfitRanking: () => api.get("/stats/batches/profit"),
-  getLossRanking: () => api.get("/stats/batches/loss"),
-  getImporterDashboard: () => api.get("/stats/dashboard/importer"),
-  getStallDashboard: () => api.get("/stats/dashboard/stall"),
-  getAuctionHeat: () => api.get("/stats/auction/heat"),
-  getAuctionFulfillment: () => api.get("/stats/auction/fulfillment"),
-  getAuctionDashboard: () => api.get("/stats/auction/dashboard"),
-};
-
 export const auctionAPI = {
   getAuctionBatches: () => api.get("/auctions/batches"),
   getStallBids: () => api.get("/auctions/stall/bids"),
@@ -81,6 +69,48 @@ export const auctionAPI = {
   getCredit: () => api.get("/auctions/credit"),
   getCreditHistory: () => api.get("/auctions/credit/history"),
   refreshAuctionStatus: () => api.post("/auctions/refresh-status"),
+};
+
+export const pickupAPI = {
+  getPickupOrders: (params) => api.get("/pickup", { params }),
+  getPickupOrder: (id) => api.get(`/pickup/${id}`),
+  getAvailableOrders: () => api.get("/pickup/orders-available"),
+  createPickupOrder: (data) => api.post("/pickup", data),
+  confirmPickupOrder: (id) => api.put(`/pickup/${id}/confirm`),
+  completePickupOrder: (id, data) => api.put(`/pickup/${id}/complete`, data),
+  cancelPickupOrder: (id) => api.put(`/pickup/${id}/cancel`),
+  getStallPayable: () => api.get("/pickup/stall/payable"),
+};
+
+export const settlementAPI = {
+  getPeriods: () => api.get("/settlements/periods"),
+  getSettlements: (params) => api.get("/settlements", { params }),
+  getSettlement: (id) => api.get(`/settlements/${id}`),
+  getUnsettledOrders: (params) =>
+    api.get("/settlements/stall/unsettled", { params }),
+  generateSettlement: (data) => api.post("/settlements/generate", data),
+  stallConfirm: (id) => api.put(`/settlements/${id}/stall-confirm`),
+  importerConfirm: (id) => api.put(`/settlements/${id}/importer-confirm`),
+  finalizeSettlement: (id) => api.put(`/settlements/${id}/finalize`),
+  disputeSettlement: (id, notes) =>
+    api.put(`/settlements/${id}/dispute`, { notes }),
+  getStallsSummary: (params) =>
+    api.get("/settlements/importer/stalls-summary", { params }),
+};
+
+export const statsAPI = {
+  getOverview: () => api.get("/stats/overview"),
+  getCategories: () => api.get("/stats/categories"),
+  getProfitRanking: () => api.get("/stats/batches/profit"),
+  getLossRanking: () => api.get("/stats/batches/loss"),
+  getImporterDashboard: () => api.get("/stats/dashboard/importer"),
+  getStallDashboard: () => api.get("/stats/dashboard/stall"),
+  getAuctionHeat: () => api.get("/stats/auction/heat"),
+  getAuctionFulfillment: () => api.get("/stats/auction/fulfillment"),
+  getAuctionDashboard: () => api.get("/stats/auction/dashboard"),
+  getStallsSettlement: (params) =>
+    api.get("/stats/stalls/settlement", { params }),
+  getSettlementOverview: () => api.get("/stats/settlement/overview"),
 };
 
 export default api;

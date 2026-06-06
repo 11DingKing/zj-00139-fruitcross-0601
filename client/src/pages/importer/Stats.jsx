@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { statsAPI } from "../../services/api";
+import { statsAPI, settlementAPI } from "../../services/api";
 import StatCard from "../../components/StatCard";
 import { StatusBadge } from "../../components/Layout";
 import {
@@ -34,12 +34,50 @@ const ImporterStats = () => {
   const [lossRanking, setLossRanking] = useState([]);
   const [auctionHeat, setAuctionHeat] = useState([]);
   const [auctionFulfillment, setAuctionFulfillment] = useState(null);
+  const [stallSettlement, setStallSettlement] = useState(null);
+  const [settlementOverview, setSettlementOverview] = useState(null);
+  const [periods, setPeriods] = useState([]);
+  const [selectedPeriod, setSelectedPeriod] = useState("");
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("overview");
 
   useEffect(() => {
     loadData();
+    loadPeriods();
   }, []);
+
+  useEffect(() => {
+    if (activeTab === "settlement") {
+      loadSettlementData();
+    }
+  }, [activeTab, selectedPeriod]);
+
+  const loadPeriods = async () => {
+    try {
+      const res = await statsAPI.getSettlementOverview();
+      setSettlementOverview(res.data);
+      const periodsRes = await settlementAPI.getPeriods();
+      setPeriods(periodsRes.data);
+      if (periodsRes.data.length > 0) {
+        setSelectedPeriod(periodsRes.data[0].id);
+      }
+    } catch (err) {
+      console.error("加载结算周期失败:", err);
+    }
+  };
+
+  const loadSettlementData = async () => {
+    try {
+      setLoading(true);
+      const params = selectedPeriod ? { period_id: selectedPeriod } : {};
+      const res = await statsAPI.getStallsSettlement(params);
+      setStallSettlement(res.data);
+    } catch (err) {
+      console.error("加载档口结算统计失败:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const loadData = async () => {
     try {
@@ -133,6 +171,12 @@ const ImporterStats = () => {
           onClick={() => setActiveTab("auction")}
         >
           拍卖统计
+        </button>
+        <button
+          className={`px-4 py-2 font-medium ${activeTab === "settlement" ? "text-primary-600 border-b-2 border-primary-600" : "text-gray-500"}`}
+          onClick={() => setActiveTab("settlement")}
+        >
+          结算统计
         </button>
       </div>
 
@@ -677,6 +721,231 @@ const ImporterStats = () => {
               </div>
             </div>
           )}
+        </>
+      )}
+
+      {activeTab === "settlement" && (
+        <>
+          {settlementOverview && (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <StatCard
+                title="待确认对账单"
+                value={settlementOverview.settlement?.pending_count || 0}
+                icon="📋"
+                color="yellow"
+              />
+              <StatCard
+                title="已结清金额"
+                value={`¥${(settlementOverview.settlement?.total_settled || 0).toLocaleString()}`}
+                icon="✅"
+                color="green"
+              />
+              <StatCard
+                title="待结算金额"
+                value={`¥${(settlementOverview.settlement?.total_pending || 0).toLocaleString()}`}
+                icon="⏳"
+                color="orange"
+              />
+              <StatCard
+                title="未对账金额"
+                value={`¥${(settlementOverview.unsettled_amount || 0).toLocaleString()}`}
+                icon="💰"
+                color="red"
+              />
+            </div>
+          )}
+
+          <div className="card p-5">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-lg font-semibold text-gray-900">
+                📊 各档口周期成交额
+              </h2>
+              <div className="flex gap-2 items-center">
+                <label className="text-sm text-gray-600">结算周期:</label>
+                <select
+                  value={selectedPeriod}
+                  onChange={(e) => setSelectedPeriod(e.target.value)}
+                  className="px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                >
+                  <option value="">全部周期</option>
+                  {periods.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.period_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {stallSettlement?.summary && (
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6 p-4 bg-gray-50 rounded-lg">
+                <div className="text-center">
+                  <p className="text-sm text-gray-500">合作档口</p>
+                  <p className="text-xl font-bold text-gray-900">
+                    {stallSettlement.summary.total_stalls} 家
+                  </p>
+                </div>
+                <div className="text-center">
+                  <p className="text-sm text-gray-500">周期成交额</p>
+                  <p className="text-xl font-bold text-primary-600">
+                    ¥
+                    {stallSettlement.summary.total_period_sales?.toLocaleString()}
+                  </p>
+                </div>
+                <div className="text-center">
+                  <p className="text-sm text-gray-500">周期利润</p>
+                  <p className="text-xl font-bold text-green-600">
+                    ¥
+                    {stallSettlement.summary.total_period_profit?.toLocaleString()}
+                  </p>
+                </div>
+                <div className="text-center">
+                  <p className="text-sm text-gray-500">已回款</p>
+                  <p className="text-xl font-bold text-blue-600">
+                    ¥
+                    {stallSettlement.summary.total_settled_amount?.toLocaleString()}
+                  </p>
+                </div>
+                <div className="text-center">
+                  <p className="text-sm text-gray-500">待回款</p>
+                  <p className="text-xl font-bold text-orange-600">
+                    ¥
+                    {stallSettlement.summary.total_pending_amount?.toLocaleString()}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {stallSettlement?.list?.length > 0 && (
+              <div className="h-72 mb-6">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={stallSettlement.list.slice(0, 10)}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                    <XAxis dataKey="stall_name" fontSize={12} />
+                    <YAxis fontSize={12} />
+                    <Tooltip
+                      formatter={(value) => `¥${value?.toLocaleString() || 0}`}
+                    />
+                    <Legend />
+                    <Bar
+                      dataKey="period_sales"
+                      name="成交额"
+                      fill="#3b82f6"
+                      radius={[4, 4, 0, 0]}
+                    />
+                    <Bar
+                      dataKey="period_profit"
+                      name="利润"
+                      fill="#22c55e"
+                      radius={[4, 4, 0, 0]}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                      档口
+                    </th>
+                    <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">
+                      订单数
+                    </th>
+                    <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">
+                      提货量
+                    </th>
+                    <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">
+                      周期成交额
+                    </th>
+                    <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">
+                      成本
+                    </th>
+                    <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">
+                      利润
+                    </th>
+                    <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">
+                      已回款
+                    </th>
+                    <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">
+                      待回款
+                    </th>
+                    <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">
+                      未对账
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {stallSettlement?.list?.map((stall, idx) => (
+                    <tr key={stall.stall_id} className="hover:bg-gray-50">
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
+                              idx === 0
+                                ? "bg-yellow-100 text-yellow-700"
+                                : idx === 1
+                                  ? "bg-gray-100 text-gray-700"
+                                  : idx === 2
+                                    ? "bg-orange-100 text-orange-700"
+                                    : "bg-gray-50 text-gray-500"
+                            }`}
+                          >
+                            {idx + 1}
+                          </span>
+                          <div>
+                            <div className="font-medium">
+                              {stall.stall_name}
+                            </div>
+                            <div className="text-xs text-gray-500">
+                              信用: {stall.credit_rating}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {stall.period_orders || 0} 单
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {stall.period_quantity || 0} 箱
+                      </td>
+                      <td className="px-4 py-3 text-right font-medium text-primary-600">
+                        ¥{stall.period_sales?.toLocaleString() || 0}
+                      </td>
+                      <td className="px-4 py-3 text-right text-gray-500">
+                        ¥{stall.period_cost?.toLocaleString() || 0}
+                      </td>
+                      <td className="px-4 py-3 text-right font-medium text-green-600">
+                        ¥{stall.period_profit?.toLocaleString() || 0}
+                      </td>
+                      <td className="px-4 py-3 text-right text-blue-600">
+                        ¥{stall.settled_amount?.toLocaleString() || 0}
+                      </td>
+                      <td className="px-4 py-3 text-right text-orange-600">
+                        ¥{stall.pending_amount?.toLocaleString() || 0}
+                      </td>
+                      <td className="px-4 py-3 text-right text-red-600">
+                        ¥{stall.unsettled_amount?.toLocaleString() || 0}
+                      </td>
+                    </tr>
+                  ))}
+                  {!stallSettlement?.list?.length && (
+                    <tr>
+                      <td
+                        colSpan="9"
+                        className="px-4 py-12 text-center text-gray-400"
+                      >
+                        <p className="text-4xl mb-2">📊</p>
+                        <p>暂无结算统计数据</p>
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </>
       )}
     </div>

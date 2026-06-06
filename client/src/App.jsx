@@ -8,11 +8,15 @@ import ImporterBatchDetail from "./pages/importer/BatchDetail.jsx";
 import ImporterOrders from "./pages/importer/Orders.jsx";
 import ImporterStats from "./pages/importer/Stats.jsx";
 import ImporterAuctionBoard from "./pages/importer/AuctionBoard.jsx";
+import ImporterPickup from "./pages/importer/ImporterPickup.jsx";
+import ImporterSettlements from "./pages/importer/ImporterSettlements.jsx";
 import StallDashboard from "./pages/stall/Dashboard.jsx";
 import StallMarket from "./pages/stall/Market.jsx";
 import StallAuctionMarket from "./pages/stall/AuctionMarket.jsx";
 import StallOrders from "./pages/stall/Orders.jsx";
 import StallCredit from "./pages/stall/Credit.jsx";
+import StallPickup from "./pages/stall/StallPickup.jsx";
+import StallSettlements from "./pages/stall/StallSettlements.jsx";
 import Layout from "./components/Layout.jsx";
 
 const ProtectedRoute = ({ children, role }) => {
@@ -84,6 +88,8 @@ const App = () => {
                 <Route path="batches" element={<ImporterBatches />} />
                 <Route path="batches/:id" element={<ImporterBatchDetail />} />
                 <Route path="orders" element={<ImporterOrders />} />
+                <Route path="pickup" element={<ImporterPickup />} />
+                <Route path="settlements" element={<ImporterSettlements />} />
                 <Route path="stats" element={<ImporterStats />} />
                 <Route path="auction" element={<ImporterAuctionBoard />} />
               </Routes>
@@ -102,6 +108,8 @@ const App = () => {
                 <Route path="market" element={<StallMarket />} />
                 <Route path="auction" element={<StallAuctionMarket />} />
                 <Route path="orders" element={<StallOrders />} />
+                <Route path="pickup" element={<StallPickup />} />
+                <Route path="settlements" element={<StallSettlements />} />
                 <Route path="credit" element={<StallCredit />} />
               </Routes>
             </Layout>

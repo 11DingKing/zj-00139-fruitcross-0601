@@ -5,6 +5,8 @@ import batchRoutes from "./routes/batches.js";
 import orderRoutes from "./routes/orders.js";
 import statsRoutes from "./routes/stats.js";
 import auctionRoutes from "./routes/auctions.js";
+import pickupRoutes from "./routes/pickup.js";
+import settlementRoutes from "./routes/settlements.js";
 import { checkAndUpdateBatchStatus } from "./utils/batchStatus.js";
 import { checkAndUpdateAuctionStatus } from "./utils/auction.js";
 
@@ -19,6 +21,8 @@ app.use("/api/batches", batchRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/stats", statsRoutes);
 app.use("/api/auctions", auctionRoutes);
+app.use("/api/pickup", pickupRoutes);
+app.use("/api/settlements", settlementRoutes);
 
 app.get("/api/health", (req, res) => {
   res.json({ status: "ok", message: "果通跨境水果分销平台API运行正常" });

@@ -610,4 +610,156 @@ router.get(
   },
 );
 
+router.get(
+  "/stalls/settlement",
+  authMiddleware,
+  requireRole("importer"),
+  async (req, res) => {
+    try {
+      const { period_id } = req.query;
+
+      let periodCondition = "";
+      const params = [req.user.id];
+
+      if (period_id) {
+        const period = await get(
+          `SELECT * FROM settlement_periods WHERE id = ?`,
+          [period_id],
+        );
+        if (period) {
+          periodCondition = ` AND DATE(po.actual_time) BETWEEN ? AND ?`;
+          params.push(period.start_date, period.end_date);
+        }
+      }
+
+      const stallStats = await all(
+        `
+      SELECT 
+        u.id as stall_id,
+        u.name as stall_name,
+        u.credit_rating,
+        COUNT(DISTINCT CASE WHEN o.status IN ('pickup_completed', 'settled') THEN o.id END) as period_orders,
+        COALESCE(SUM(CASE WHEN o.status IN ('pickup_completed', 'settled') THEN COALESCE(o.actual_quantity, o.quantity) ELSE 0 END), 0) as period_quantity,
+        COALESCE(SUM(CASE WHEN o.status IN ('pickup_completed', 'settled') THEN COALESCE(o.actual_quantity, o.quantity) * o.bid_price ELSE 0 END), 0) as period_sales,
+        COALESCE(SUM(CASE WHEN o.status IN ('pickup_completed', 'settled') THEN COALESCE(o.actual_quantity, o.quantity) * b.cost_price ELSE 0 END), 0) as period_cost,
+        COALESCE(SUM(CASE WHEN o.status IN ('pickup_completed', 'settled') THEN COALESCE(o.actual_quantity, o.quantity) * (o.bid_price - b.cost_price) ELSE 0 END), 0) as period_profit,
+        COUNT(DISTINCT CASE WHEN s.status = 'finalized' THEN s.id END) as settled_count,
+        COALESCE(SUM(CASE WHEN s.status = 'finalized' THEN s.total_sales_amount ELSE 0 END), 0) as settled_amount,
+        COUNT(DISTINCT CASE WHEN s.status IN ('pending', 'stall_confirmed', 'importer_confirmed') THEN s.id END) as pending_count,
+        COALESCE(SUM(CASE WHEN s.status IN ('pending', 'stall_confirmed', 'importer_confirmed') THEN s.total_sales_amount ELSE 0 END), 0) as pending_amount,
+        COALESCE(SUM(CASE WHEN o.status = 'pickup_completed' AND o.settlement_id IS NULL THEN COALESCE(o.actual_quantity, o.quantity) * o.bid_price ELSE 0 END), 0) as unsettled_amount
+      FROM users u
+      LEFT JOIN orders o ON o.stall_id = u.id
+      LEFT JOIN batches b ON o.batch_id = b.id
+      LEFT JOIN pickup_orders po ON o.pickup_order_id = po.id
+      LEFT JOIN settlements s ON s.stall_id = u.id AND s.importer_id = ?
+      WHERE u.role = 'stall' AND b.importer_id = ?
+        ${periodCondition}
+      GROUP BY u.id, u.name, u.credit_rating
+      ORDER BY period_sales DESC
+    `,
+        [req.user.id, ...params],
+      );
+
+      const summary = {
+        total_stalls: stallStats.length,
+        total_period_sales: stallStats.reduce(
+          (sum, s) => sum + s.period_sales,
+          0,
+        ),
+        total_period_profit: stallStats.reduce(
+          (sum, s) => sum + s.period_profit,
+          0,
+        ),
+        total_settled_amount: stallStats.reduce(
+          (sum, s) => sum + s.settled_amount,
+          0,
+        ),
+        total_pending_amount: stallStats.reduce(
+          (sum, s) => sum + s.pending_amount,
+          0,
+        ),
+        total_unsettled_amount: stallStats.reduce(
+          (sum, s) => sum + s.unsettled_amount,
+          0,
+        ),
+      };
+
+      res.json({ list: stallStats, summary });
+    } catch (err) {
+      console.error("获取档口结算统计失败:", err);
+      res.status(500).json({ error: "服务器内部错误" });
+    }
+  },
+);
+
+router.get("/settlement/overview", authMiddleware, async (req, res) => {
+  try {
+    let importerCondition = "";
+    let stallCondition = "";
+    const params = [];
+
+    if (req.user.role === "importer") {
+      importerCondition = "WHERE s.importer_id = ?";
+      stallCondition = "AND b.importer_id = ?";
+      params.push(req.user.id);
+    } else if (req.user.role === "stall") {
+      importerCondition = "WHERE s.stall_id = ?";
+      stallCondition = "AND o.stall_id = ?";
+      params.push(req.user.id);
+    }
+
+    const settlementStats = await get(
+      `
+      SELECT 
+        COUNT(CASE WHEN s.status = 'pending' THEN 1 END) as pending_count,
+        COUNT(CASE WHEN s.status = 'stall_confirmed' THEN 1 END) as stall_confirmed_count,
+        COUNT(CASE WHEN s.status = 'importer_confirmed' THEN 1 END) as importer_confirmed_count,
+        COUNT(CASE WHEN s.status = 'finalized' THEN 1 END) as finalized_count,
+        COUNT(CASE WHEN s.status = 'disputed' THEN 1 END) as disputed_count,
+        COALESCE(SUM(CASE WHEN s.status = 'finalized' THEN s.total_sales_amount ELSE 0 END), 0) as total_settled,
+        COALESCE(SUM(CASE WHEN s.status IN ('pending', 'stall_confirmed', 'importer_confirmed') THEN s.total_sales_amount ELSE 0 END), 0) as total_pending
+      FROM settlements s
+      ${importerCondition}
+    `,
+      params,
+    );
+
+    const pickupStats = await get(
+      `
+      SELECT 
+        COUNT(CASE WHEN po.status = 'scheduled' THEN 1 END) as scheduled_count,
+        COUNT(CASE WHEN po.status = 'confirmed' THEN 1 END) as confirmed_count,
+        COUNT(CASE WHEN po.status = 'completed' THEN 1 END) as completed_count,
+        COALESCE(SUM(CASE WHEN po.status = 'completed' THEN po.actual_amount ELSE 0 END), 0) as total_pickup_amount
+      FROM pickup_orders po
+      ${importerCondition}
+    `,
+      params,
+    );
+
+    const unsettledAmount = await get(
+      `
+      SELECT 
+        COALESCE(SUM(COALESCE(o.actual_quantity, o.quantity) * o.bid_price), 0) as total
+      FROM orders o
+      JOIN batches b ON o.batch_id = b.id
+      LEFT JOIN pickup_orders po ON o.pickup_order_id = po.id
+      WHERE o.status = 'pickup_completed' AND o.settlement_id IS NULL
+        ${stallCondition}
+    `,
+      params,
+    );
+
+    res.json({
+      settlement: settlementStats,
+      pickup: pickupStats,
+      unsettled_amount: unsettledAmount?.total || 0,
+    });
+  } catch (err) {
+    console.error("获取结算概览失败:", err);
+    res.status(500).json({ error: "服务器内部错误" });
+  }
+});
+
 export default router;
