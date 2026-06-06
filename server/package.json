@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "nodemon src/index.js",
     "start": "node src/index.js",
-    "init-db": "node src/initDb.js"
+    "init-db": "node src/initDb.js",
+    "test": "mocha --require ./src/test/setup.js 'src/test/**/*.test.js' --timeout 10000",
+    "test:watch": "mocha --require ./src/test/setup.js 'src/test/**/*.test.js' --timeout 10000 --watch"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -15,6 +17,9 @@
     "sqlite3": "^5.1.7"
   },
   "devDependencies": {
-    "nodemon": "^3.1.4"
+    "nodemon": "^3.1.4",
+    "mocha": "^10.4.0",
+    "chai": "^5.1.1",
+    "supertest": "^7.0.0"
   }
 }
